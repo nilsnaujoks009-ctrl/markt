@@ -116,7 +116,7 @@ try:
             amount = max(1, a["item"]["amount"])
             price = a.get("instantBuyPrice")
             if price and price / amount < usual * 0.75:
-                auctions.append({"title": title or material, "material": material, "amount": amount, "price": price,
+                auctions.append({"icon": a["item"].get("icon"), "title": title or material, "material": material, "amount": amount, "price": price,
                                  "usual": round(usual * amount), "count": len(unit), "end": a["endTime"]})
     auctions.sort(key=lambda a: a["usual"] - a["price"], reverse=True)
 except Exception as e:

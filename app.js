@@ -24,6 +24,9 @@ function rate(i){
   return o;
 }
 const cube=h=>`<svg class="cube" viewBox="0 0 64 70" aria-hidden="true"><path fill="hsl(${h} 55% 62%)" d="M32 2 62 18 32 34 2 18Z"/><path fill="hsl(${h} 50% 42%)" d="M2 18 32 34V68L2 52Z"/><path fill="hsl(${h} 50% 30%)" d="M62 18 32 34V68L62 52Z"/></svg>`;
+// Item-Texturen; faellt ein Bild aus, erscheint der Wuerfel
+const tex=(name,url,cls='tex')=>`<img class="${cls}" loading="lazy" alt="" data-name="${esc(name)}" src="${esc(/^https:\/\//.test(url||'')?url:'https://img.mc-api.io/'+name.toLowerCase()+'.png')}">`;
+document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.dataset.name)t.outerHTML=cube(hue(t.dataset.name))},true);
 function line(v,cls,w=100,h=40){
   const n=v.filter(x=>x!=null);if(n.length<2)return '';
   const lo=Math.min(...n),sp=Math.max(...n)-lo||1;
@@ -31,11 +34,11 @@ function line(v,cls,w=100,h=40){
 }
 const pc=v=>v==null?'–':`<span class="${v>0?'g':v<0?'bad':''}">${v>0?'+':''}${f(v)} %</span>`;
 function card(i){
-  return `<div class="card" data-open="${esc(i.name)}" tabindex="0" role="button" style="--h:${hue(i.name)}"><div class="top"><span class="tag${i.risk==='Stabil'?'':' risk'}">${i.risk}</span><button class="star${watch[i.name]?' on':''}" data-star="${esc(i.name)}" aria-label="Merken">★</button>${cube(hue(i.name))}</div>${line(i.spark||[],'spark')}<div class="body"><b>${esc(nice(i.name))}</b>
+  return `<div class="card" data-open="${esc(i.name)}" tabindex="0" role="button" style="--h:${hue(i.name)}"><div class="top"><span class="tag${i.risk==='Stabil'?'':' risk'}">${i.risk}</span><button class="star${watch[i.name]?' on':''}" data-star="${esc(i.name)}" aria-label="Merken">★</button>${tex(i.name)}</div>${line(i.spark||[],'spark')}<div class="body"><b>${esc(nice(i.name))}</b>
 <span class="row">Kaufauftrag<i>${f(i.bid)} $</i></span><span class="row">Angebot<i>${f(i.ask)} $</i></span><span class="row">Gewinn/Stk.<i class="${i.p>0?'g':'bad'}">${f(i.p)} $</i></span><span class="row">Käufe/Tag<i>${r(i.tx)}</i></span><span class="row">24 h<i>${pc(i.d1)}</i></span><span class="row">Deal-Punkte<i>${i.score}</i></span></div></div>`;
 }
 const table=(head,rows,empty)=>`<div class="wrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
-const link=n=>`<button class="mini" data-open="${esc(n)}">${esc(nice(n))}</button>`;
+const link=n=>`<button class="mini" data-open="${esc(n)}">${tex(n,null,'icon')} ${esc(nice(n))}</button>`;
 
 function filtered(all){
   const q=$('q').value.trim().toUpperCase().replace(/ /g,'_'),c=$('cat').value,key=$('sort').value;
@@ -56,9 +59,9 @@ const views={
       rows.push(`<tr><td>${link(i.name)}</td><td>${f(i.bid)}</td><td>${f(i.ask)}</td><td>${f(n)}</td><td>${r(n*i.bid)}</td><td class="g">${r(n*i.p)}</td></tr>`);if(rows.length===10)break}
     return `<p>Verteilt dein Kapital auf die besten stabilen Deals. Möglicher Gewinn, falls alles verkauft wird: <b class="g">${r(sum)} $</b>. Übrig: ${r(rest)} $.</p>`+table(['Item','Kaufauftrag bei','Angebot bei','Stück','Einsatz','Gewinn'],rows,'Gerade kein passender Deal.')},
   auctions(){const open=auctions.filter(a=>Date.parse(a.end)>Date.now());
-    return `<p>Sofortkauf mindestens 25 % unter dem mittleren Preis gleicher Angebote. Verglichen werden Angebotspreise, keine Verkäufe. Der Stand ist bis zu eine Stunde alt, prüfe im Spiel mit <b>/ah</b>.</p>`+table(['Item','Stück','Sofortkauf','Üblich angeboten','Unterschied','Vergleiche','Endet'],open.map(a=>`<tr><td>${esc(a.title)}</td><td>${a.amount}</td><td>${r(a.price)} $</td><td>${r(a.usual)} $</td><td class="g">${r(a.usual-a.price)} $</td><td>${a.count}</td><td>${new Date(a.end).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</td></tr>`),'Gerade kein Schnäppchen gefunden.')},
+    return `<p>Sofortkauf mindestens 25 % unter dem mittleren Preis gleicher Angebote. Verglichen werden Angebotspreise, keine Verkäufe. Der Stand ist bis zu eine Stunde alt, prüfe im Spiel mit <b>/ah</b>.</p>`+table(['Item','Stück','Sofortkauf','Üblich angeboten','Unterschied','Vergleiche','Endet'],open.map(a=>`<tr><td>${tex(a.material,a.icon,'icon')} ${esc(a.title)}</td><td>${a.amount}</td><td>${r(a.price)} $</td><td>${r(a.usual)} $</td><td class="g">${r(a.usual-a.price)} $</td><td>${a.count}</td><td>${new Date(a.end).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</td></tr>`),'Gerade kein Schnäppchen gefunden.')},
   merchant(){const rows=t=>merchant.filter(m=>m.target===t).map(m=>{const i=items.find(x=>x.name===m.name),per=i?.sell!=null?i.sell/m.rate:null;return {...m,i,per}}).sort((a,b)=>(a.per??1e18)-(b.per??1e18));
-    return ['opshards','redcoins'].map(t=>{const u=t==='opshards'?'OPShards':'Redcoins';return `<h2>${u}</h2>`+table(['Item','Kurs','Gegenüber Basis','Marktpreis',`$ je ${u.slice(0,-1)}`],rows(t).map(m=>`<tr><td>${esc(nice(m.name))}</td><td>${f(m.rate)}</td><td>${pc(Math.round((m.rate/m.base-1)*1000)/10)}</td><td>${f(m.i?.sell)}</td><td>${f(m.per)}</td></tr>`),'Keine Kurse.')}).join('')+'<p>Die günstigste Quelle steht oben. Ein Plus beim Kurs heißt, du bekommst gerade mehr als normal.</p>'},
+    return ['opshards','redcoins'].map(t=>{const u=t==='opshards'?'OPShards':'Redcoins';return `<h2>${u}</h2>`+table(['Item','Kurs','Gegenüber Basis','Marktpreis',`$ je ${u.slice(0,-1)}`],rows(t).map(m=>`<tr><td>${m.i?tex(m.name,null,'icon'):''} ${esc(nice(m.name))}</td><td>${f(m.rate)}</td><td>${pc(Math.round((m.rate/m.base-1)*1000)/10)}</td><td>${f(m.i?.sell)}</td><td>${f(m.per)}</td></tr>`),'Keine Kurse.')}).join('')+'<p>Die günstigste Quelle steht oben. Ein Plus beim Kurs heißt, du bekommst gerade mehr als normal.</p>'},
   watch(all){const rows=Object.entries(watch).map(([n,w])=>{const i=all.find(x=>x.name===n)||{};
       const hit=(w.below&&i.buy<=w.below)||(w.above&&i.sell>=w.above);
       return `<tr><td>${link(n)}</td><td>${f(i.buy)}</td><td>${f(i.sell)}</td><td>${f(w.below||null)}</td><td>${f(w.above||null)}</td><td class="${hit?'g':''}">${hit?'Alarm!':'wartet'}</td><td><button class="mini" data-unwatch="${esc(n)}">Entfernen</button></td></tr>`});
@@ -90,7 +93,7 @@ async function open_(name){
   const i=items.map(rate).find(x=>x.name===name);if(!i)return;
   const h=await fetch('items/'+encodeURIComponent(name)+'.json',{cache:'no-store'}).then(x=>x.json()).catch(()=>({own:[],api:[]}));
   const w=watch[name]||{},d=$('dlg');
-  d.innerHTML=`<h2>${esc(nice(name))}</h2><div class="facts">${[['Einkauf jetzt',f(i.buy)+' $'],['Verkauf jetzt',f(i.sell)+' $'],['Üblicher Preis',f(i.med)+' $'],['Gewinn/Stk.',f(i.p)+' $'],['Käufe/Tag',r(i.tx)],['24 h / 7 Tage',pc(i.d1)+' / '+pc(i.d7)],['Einschätzung',i.risk]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>
+  d.innerHTML=`<h2>${tex(name,null,'icon big-icon')} ${esc(nice(name))}</h2><div class="facts">${[['Einkauf jetzt',f(i.buy)+' $'],['Verkauf jetzt',f(i.sell)+' $'],['Üblicher Preis',f(i.med)+' $'],['Gewinn/Stk.',f(i.p)+' $'],['Käufe/Tag',r(i.tx)],['24 h / 7 Tage',pc(i.d1)+' / '+pc(i.d7)],['Einschätzung',i.risk]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>
 <div class="tools" id="range">${[[1,'24 h'],[7,'7 Tage'],[30,'30 Tage'],[9999,'Alles']].map(([v,l])=>`<button class="mini" data-range="${v}">${l}</button>`).join('')}</div><div id="charts"></div>
 <div class="bar"><label>Alarm: Einkauf ≤<input id="wb" type="number" step="0.01" value="${w.below||''}"></label><label>Alarm: Verkauf ≥<input id="wa" type="number" step="0.01" value="${w.above||''}"></label><button id="wsave">Merken</button><button id="close">Schließen</button></div>`;
   const draw=days=>{
