@@ -2,12 +2,15 @@ name: Markt aktualisieren
 on:
   workflow_dispatch:
   push:
+    branches: [main]
   schedule:
     - cron: "17 * * * *"
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
+concurrency:
+  group: markt
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -15,8 +18,22 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+      - name: Gespeicherten Verlauf holen
+        run: |
+          mkdir -p store site
+          if git ls-remote --exit-code --heads origin data; then
+            git fetch --depth 1 origin data
+            git archive FETCH_HEAD | tar -x -C store
+          fi
       - run: python3 update.py
-      - run: mkdir site && cp index.html data.json site/
+      - name: Verlauf speichern
+        run: |
+          cd store
+          git init -q -b data
+          git add -A
+          git -c user.name=markt-bot -c user.email=bot@users.noreply.github.com commit -qm Verlauf
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+      - run: cp index.html app.js site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
