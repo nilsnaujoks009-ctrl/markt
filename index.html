@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mein Markt-Imperium</title>
+<style>
+:root{color-scheme:light dark;--line:#8885;--good:light-dark(#13713b,#5fd38d)}
+body{max-width:1000px;margin:auto;padding:14px;font:15px/1.5 system-ui,sans-serif}
+input,button{font:inherit;padding:6px}input{width:120px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+td,th{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.g{color:var(--good);font-weight:600}svg{width:100%;height:120px}
+</style></head><body>
+<h1>Mein Markt-Imperium</h1><p id="stand">Lädt …</p>
+<p><label>Kapital $ <input id="cap" type="number" value="100000"></label>
+<label>Steuer % <input id="tax" type="number" value="5" step="0.5"></label>
+<label>Suche <input id="q"></label></p>
+<h2>Einkaufsplan</h2><p>So verteilst du dein Kapital: höchste Rendite zuerst, höchstens 20 % je Item und 10 % vom Tagesumsatz.</p><div class="wrap"><table><thead><tr><th>Item</th><th>Kaufauftrag bei</th><th>Angebot bei</th><th>Stück</th><th>Einsatz</th><th>Gewinn</th></tr></thead><tbody id="plan"></tbody></table></div>
+<h2>Flip-Liste</h2><div class="wrap"><table><thead><tr><th>Item</th><th>Einkauf</th><th>Verkauf</th><th>Gewinn/Stk.</th><th>Käufe/Tag</th><th>Kauf-Menge</th><th>Möglicher Gewinn</th></tr></thead><tbody id="list"></tbody></table></div>
+<div id="detail"></div>
+<h2>Mein Lager</h2>
+<p><input id="ln" placeholder="ITEM_NAME" list="names"><datalist id="names"></datalist> <input id="lq" type="number" placeholder="Stück"> <input id="lp" type="number" step="0.01" placeholder="Preis/Stk."> <button id="add">Einkauf speichern</button></p>
+<div class="wrap"><table><thead><tr><th>Item</th><th>Stück</th><th>Gekauft für</th><th>Gewinn jetzt</th><th></th></tr></thead><tbody id="stock"></tbody></table></div>
+<script>
+const $=id=>document.getElementById(id);
+const f=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let items=[],stock=[];
+try{stock=JSON.parse(localStorage.getItem('lager'))||[]}catch(e){}
+const net=i=>i.sell*(1-$('tax').value/100);
+function render(){
+  plan();
+  const q=$('q').value.toUpperCase().replace(/ /g,'_'),cap=+$('cap').value||0;
+  const rows=items.filter(i=>i.name.includes(q)).map(i=>{
+    const p=net(i)-i.buy,max=Math.floor(cap*0.2/i.buy),n=i.qty?Math.min(max,Math.floor(i.qty*0.1)):0;
+    return {...i,p,n,total:p*n};
+  }).filter(i=>q||(i.p>0&&i.n>0)).sort((a,b)=>b.total-a.total).slice(0,50);
+  $('list').innerHTML=rows.map(i=>`<tr><td><button data-n="${esc(i.name)}">${esc(i.name)}</button></td><td>${f(i.buy)}</td><td>${f(i.sell)}</td><td class="${i.p>0?'g':''}">${f(i.p)}</td><td>${i.tx!=null?f(Math.round(i.tx)):'?'}</td><td>${f(i.n)}</td><td class="${i.total>0?'g':''}">${f(Math.round(i.total))}</td></tr>`).join('');
+  $('stock').innerHTML=stock.map((s,k)=>{const i=items.find(x=>x.name===s.name),p=i?(net(i)-s.price)*s.qty:null;
+    return `<tr><td>${esc(s.name)}</td><td>${f(s.qty)}</td><td>${f(s.price)}</td><td class="${p>0?'g':''}">${p==null?'?':f(Math.round(p))}</td><td><button data-del="${k}">Verkauft</button></td></tr>`}).join('');
+}
+function plan(){
+  let rest=+$('cap').value||0,sum=0;const cap=rest;
+  const c=items.filter(i=>i.qty&&i.tx>=5&&i.prices&&i.prices.length).map(i=>{
+    const avg=i.prices.slice(-7).reduce((a,b)=>a+b,0)/i.prices.slice(-7).length;
+    const bid=i.buy+0.1,ask=Math.min(i.sell-0.1,avg*1.5),p=ask*(1-$('tax').value/100)-bid;
+    return {name:i.name,bid,ask,p,qty:i.qty};
+  }).filter(i=>i.p>0).sort((a,b)=>b.p/b.bid-a.p/a.bid);
+  const rows=[];
+  for(const i of c){const n=Math.floor(Math.min(rest,cap*0.2,i.qty*0.1*i.bid)/i.bid);if(n<1)continue;rest-=n*i.bid;sum+=n*i.p;
+    rows.push(`<tr><td>${esc(i.name)}</td><td>${f(i.bid)}</td><td>${f(i.ask)}</td><td>${f(n)}</td><td>${f(Math.round(n*i.bid))}</td><td class="g">${f(Math.round(n*i.p))}</td></tr>`);if(rows.length>=10)break;}
+  $('plan').innerHTML=rows.length?rows.join('')+`<tr><td colspan="5">Zusammen, falls alles verkauft wird</td><td class="g">${f(Math.round(sum))}</td></tr>`:'<tr><td colspan="6">Gerade lohnt sich nichts oder es fehlen Verlaufsdaten.</td></tr>';
+}
+function save(){try{localStorage.setItem('lager',JSON.stringify(stock))}catch(e){}render()}
+$('add').onclick=()=>{const name=$('ln').value.trim().toUpperCase(),qty=+$('lq').value,price=+$('lp').value;if(name&&qty>0&&price>0){stock.push({name,qty,price});save()}};
+$('stock').onclick=e=>{const k=e.target.dataset.del;if(k!=null){stock.splice(k,1);save()}};
+$('list').onclick=e=>{const i=items.find(x=>x.name===e.target.dataset.n);if(!i)return;const v=i.prices||[];
+  const lo=Math.min(...v),span=Math.max(...v)-lo||1;
+  $('detail').innerHTML=`<h2>${esc(i.name)}</h2>`+(v.length>1?`<p>Tagesschnitt: ${f(lo)} bis ${f(lo+span)} $</p><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" points="${v.map((y,x)=>x/(v.length-1)*100+','+(38-(y-lo)/span*36)).join(' ')}"/></svg>`:'<p>Kein Verlauf vorhanden.</p>');};
+['cap','tax','q'].forEach(id=>$(id).oninput=render);
+fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{items=d.items;$('stand').textContent='Stand: '+new Date(d.time*1000).toLocaleString('de-DE');$('names').innerHTML=items.map(i=>`<option value="${esc(i.name)}">`).join('');render()}).catch(()=>$('stand').textContent='data.json fehlt. Starte zuerst den Workflow auf GitHub.');
+</script></body></html>
