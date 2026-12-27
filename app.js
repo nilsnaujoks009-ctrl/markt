@@ -5,7 +5,14 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const nice=n=>n.toLowerCase().replace(/_/g,' ');
 const hue=n=>[...n].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mi_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('mi_'+k,JSON.stringify(v))}catch(e){}}};
-const TABS={deals:'Deals',all:'Alle Items',trends:'Entwicklung',plan:'Einkaufsplan',auctions:'Auktionen',merchant:'Händler',watch:'Merkliste',stock:'Mein Lager',calc:'Rechner',help:'Hilfe'};
+// Rezepte: [Zutat, Anzahl, Ergebnis, Anzahl]
+const RECIPES=[];
+const both=[['DIAMOND','DIAMOND_BLOCK'],['EMERALD','EMERALD_BLOCK'],['IRON_INGOT','IRON_BLOCK'],['GOLD_INGOT','GOLD_BLOCK'],['NETHERITE_INGOT','NETHERITE_BLOCK'],['COPPER_INGOT','COPPER_BLOCK'],['COAL','COAL_BLOCK'],['REDSTONE','REDSTONE_BLOCK'],['LAPIS_LAZULI','LAPIS_BLOCK'],['RAW_IRON','RAW_IRON_BLOCK'],['RAW_GOLD','RAW_GOLD_BLOCK'],['RAW_COPPER','RAW_COPPER_BLOCK'],['WHEAT','HAY_BLOCK'],['SLIME_BALL','SLIME_BLOCK'],['DRIED_KELP','DRIED_KELP_BLOCK'],['IRON_NUGGET','IRON_INGOT'],['GOLD_NUGGET','GOLD_INGOT']];
+for(const [a,b] of both)RECIPES.push([a,9,b,1],[b,1,a,9]);
+RECIPES.push(['BONE_MEAL',9,'BONE_BLOCK',1],['BONE_BLOCK',1,'BONE_MEAL',9],['BONE',1,'BONE_MEAL',3],['BLAZE_ROD',1,'BLAZE_POWDER',2],['SUGAR_CANE',1,'SUGAR',1],['MELON_SLICE',9,'MELON',1],
+['QUARTZ',4,'QUARTZ_BLOCK',1],['GLOWSTONE_DUST',4,'GLOWSTONE',1],['CLAY_BALL',4,'CLAY',1],['SNOWBALL',4,'SNOW_BLOCK',1],['AMETHYST_SHARD',4,'AMETHYST_BLOCK',1],['HONEYCOMB',4,'HONEYCOMB_BLOCK',1],['SAND',4,'SANDSTONE',1],['RED_SAND',4,'RED_SANDSTONE',1]);
+for(const w of ['OAK','SPRUCE','BIRCH','JUNGLE','ACACIA','DARK_OAK','MANGROVE','CHERRY','PALE_OAK'])RECIPES.push([w+'_LOG',1,w+'_PLANKS',4]);
+const TABS={deals:'Deals',all:'Alle Items',trends:'Entwicklung',plan:'Einkaufsplan',craft:'Crafting',auctions:'Auktionen',merchant:'Händler',watch:'Merkliste',stock:'Mein Lager',calc:'Rechner',help:'Hilfe'};
 let items=[],merchant=[],auctions=[],tab='deals',stamp=0;
 let watch=store.get('watch',{}),stock=store.get('stock',[]),sales=store.get('sales',[]);
 
@@ -58,6 +65,20 @@ const views={
     for(const i of all.filter(i=>i.score>0&&i.risk==='Stabil').sort((a,b)=>b.score-a.score)){const n=Math.min(i.n,Math.floor(rest/i.bid));if(n<1)continue;rest-=n*i.bid;sum+=n*i.p;
       rows.push(`<tr><td>${link(i.name)}</td><td>${f(i.bid)}</td><td>${f(i.ask)}</td><td>${f(n)}</td><td>${r(n*i.bid)}</td><td class="g">${r(n*i.p)}</td></tr>`);if(rows.length===10)break}
     return `<p>Verteilt dein Kapital auf die besten stabilen Deals. Möglicher Gewinn, falls alles verkauft wird: <b class="g">${r(sum)} $</b>. Übrig: ${r(rest)} $.</p>`+table(['Item','Kaufauftrag bei','Angebot bei','Stück','Einsatz','Gewinn'],rows,'Gerade kein passender Deal.')},
+  craft(all){
+    const tax=+$('tax').value/100,cap=+$('cap').value||0,mode=store.get('mode','order'),by=Object.fromEntries(all.map(i=>[i.name,i]));
+    const q=$('cq')?.value||store.get('cq','');
+    const list=RECIPES.map(([a,na,b,nb])=>{const x=by[a],y=by[b];if(!x||!y||y.ask==null)return null;
+      const unit=mode==='order'?(x.buy!=null?x.buy+0.1:null):x.sell;if(unit==null)return null;
+      const cost=unit*na,income=y.ask*nb*(1-tax),p=income-cost;
+      const runs=Math.max(0,Math.floor(Math.min(cap*0.2/cost,(x.qty||0)*0.1/na,(y.qty||0)*0.1/nb)));
+      return {a,na,b,nb,unit,cost,income,p,pct:p/cost*100,runs,total:p*runs,calm:y.risk==='Stabil'}}).filter(Boolean)
+      .filter(c=>nice(c.a+' '+c.b).includes(q.toLowerCase())).sort((a,b)=>(b.p>0)-(a.p>0)||b.total-a.total||b.pct-a.pct);
+    const best=list.find(c=>c.p>0&&c.calm&&c.runs>0);
+    return `<p>Zutat kaufen, craften, Ergebnis verkaufen. Gewinn nach Steuer, vorsichtig gerechnet.</p>
+<div class="bar"><label>Zutaten kaufen per<select id="mode"><option value="order"${mode==='order'?' selected':''}>Kaufauftrag (günstiger, dauert)</option><option value="now"${mode==='now'?' selected':''}>Sofortkauf (teurer, gleich da)</option></select></label><label class="grow">Rezept suchen<input id="cq" value="${esc(q)}" placeholder="z. B. diamond"></label></div>`
+    +(best?`<div class="facts"><div><small>Bester Craft-Deal</small>${tex(best.b,null,'icon')} <b>${best.na}× ${nice(best.a)} → ${best.nb}× ${nice(best.b)}</b></div><div><small>Gewinn pro Craft</small><span class="g">${f(best.p)} $</span></div><div><small>Crafts</small>${r(best.runs)}</div><div><small>Möglicher Gewinn</small><span class="g">${r(best.total)} $</span></div></div>`:'<p>Gerade kein sicherer Craft-Deal.</p>')
+    +table(['Rezept','Zutat/Stk.','Kosten','Erlös','Gewinn/Craft','Rendite','Crafts','Möglich','Preis'],list.map(c=>`<tr><td>${tex(c.a,null,'icon')} ${c.na}× ${nice(c.a)} → ${tex(c.b,null,'icon')} ${c.nb}× ${nice(c.b)}</td><td>${f(c.unit)}</td><td>${f(c.cost)}</td><td>${f(c.income)}</td><td class="${c.p>0?'g':'bad'}">${f(c.p)}</td><td>${pc(Math.round(c.pct))}</td><td>${r(c.runs)}</td><td>${r(Math.max(0,c.total))}</td><td>${c.calm?'Stabil':'Unsicher'}</td></tr>`),'Kein passendes Rezept.')},
   auctions(){const open=auctions.filter(a=>Date.parse(a.end)>Date.now());
     return `<p>Sofortkauf mindestens 25 % unter dem mittleren Preis gleicher Angebote. Verglichen werden Angebotspreise, keine Verkäufe. Der Stand ist bis zu eine Stunde alt, prüfe im Spiel mit <b>/ah</b>.</p>`+table(['Item','Stück','Sofortkauf','Üblich angeboten','Unterschied','Vergleiche','Endet'],open.map(a=>`<tr><td>${tex(a.material,a.icon,'icon')} ${esc(a.title)}</td><td>${a.amount}</td><td>${r(a.price)} $</td><td>${r(a.usual)} $</td><td class="g">${r(a.usual-a.price)} $</td><td>${a.count}</td><td>${new Date(a.end).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</td></tr>`),'Gerade kein Schnäppchen gefunden.')},
   merchant(){const rows=t=>merchant.filter(m=>m.target===t).map(m=>{const i=items.find(x=>x.name===m.name),per=i?.sell!=null?i.sell/m.rate:null;return {...m,i,per}}).sort((a,b)=>(a.per??1e18)-(b.per??1e18));
@@ -131,6 +152,8 @@ document.addEventListener('change',async e=>{if(e.target.id!=='import')return;
   try{const d=JSON.parse(await e.target.files[0].text());watch=d.watch||{};stock=d.stock||[];sales=d.sales||[];store.set('watch',watch);store.set('stock',stock);store.set('sales',sales);render()}catch(x){alert('Datei nicht lesbar.')}});
 document.addEventListener('input',e=>{const id=e.target.id;
   if(['cb','cs','cn'].includes(id))return calc();
+  if(id==='mode'){store.set('mode',e.target.value);return render()}
+  if(id==='cq'){const at=e.target.selectionStart;store.set('cq',e.target.value);render();$('cq').focus();$('cq').setSelectionRange(at,at);return}
   if(['q','cat','sort','cap','tax'].includes(id)){store.set(id,e.target.value);if(tab==='calc')calc();else render()}});
 function load(){
   return fetch('data.json',{cache:'no-store'}).then(x=>x.json()).then(d=>{
