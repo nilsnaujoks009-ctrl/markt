@@ -24,62 +24,32 @@ label.grow{flex:1;min-width:220px}button{cursor:pointer}button:hover,input:focus
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}table{border-collapse:collapse;width:100%}
 td,th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
 svg.chart{width:100%;height:130px;color:var(--acc)}
+
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;overflow-x:auto}
+nav button{white-space:nowrap}nav button.on,.on{border-color:var(--acc);color:var(--acc)}
+header{padding:32px 16px 16px}main{padding-top:4px}.bad{color:#ff7d7d}.spark{width:100%;height:34px;color:var(--acc);padding:0 14px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.mini{padding:3px 9px;border-radius:8px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(760px,94vw);padding:18px}dialog::backdrop{background:#000b}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}.facts div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.facts small{display:block;color:var(--mut)}
+[hidden]{display:none!important}
+
+body{background:radial-gradient(900px 500px at 85% -5%,#155c3f66,transparent 70%),radial-gradient(700px 500px at -10% 30%,#1b3a5c44,transparent 70%),var(--bg) fixed}
+header{background:none;position:relative}header h1{background:linear-gradient(90deg,#edf5f0,var(--acc));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{border:0;gap:12px}.stats>div{background:#121a16cc;border:1px solid var(--line);border-radius:14px;padding:10px 20px;min-width:170px}.big{text-transform:capitalize}
+nav{background:#0a0f0de6;backdrop-filter:blur(10px)}nav button{border-radius:99px;padding:7px 16px}nav button.on{background:var(--acc);color:#06140d;font-weight:700}
+.card{cursor:pointer;position:relative;background:linear-gradient(160deg,#16211c,#0f1613);transition:border-color .15s,transform .15s}.card:hover,.card:focus-visible{border-color:var(--acc);transform:translateY(-3px)}
+.star{position:absolute;top:5px;right:6px;border:0;background:none;padding:2px 6px;font-size:19px;color:#55685e}.star.on{color:var(--warn)}
+tbody tr:hover{background:#35e08f0d}h2{display:flex;gap:10px;align-items:center}h2::before{content:'';width:10px;height:10px;background:var(--acc);transform:rotate(45deg)}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 </style></head><body>
-<header><div><h1>Mein Markt-Imperium<span>Günstig kaufen, teurer verkaufen.</span></h1>
-<p id="stand">Lädt …</p>
-<div class="stats"><div><span class="big" id="s1">–</span><small>Items</small></div><div><span class="big" id="s2">–</span><small>mit Gewinn und Verlauf</small></div><div><span class="big" id="s3">–</span><small>bestes Item</small></div></div></div></header>
+<header><div><h1>Mein Markt-Imperium</h1><p id="stand">Lädt …</p><div class="stats" id="stats"></div></div></header>
+<nav id="nav"></nav>
 <main>
-<div class="bar"><label class="grow">Item suchen<input id="q" placeholder="z. B. salmon"></label><label>Kapital $<input id="cap" type="number" value="100000"></label><label>Steuer %<input id="tax" type="number" value="5" step="0.5"></label>
-<label>Sortieren<select id="sort"><option value="total">Möglicher Gewinn</option><option value="tx">Meistgehandelt</option><option value="p">Gewinn pro Stück</option></select></label></div>
-<div class="cards" id="list"></div>
-<div id="detail"></div>
-<h2>Einkaufsplan</h2><p>Höchste Rendite zuerst, höchstens 20 % deines Kapitals je Item und 10 % vom Tagesumsatz.</p>
-<div class="wrap"><table><thead><tr><th>Item</th><th>Kaufauftrag bei</th><th>Angebot bei</th><th>Stück</th><th>Einsatz</th><th>Gewinn</th></tr></thead><tbody id="plan"></tbody></table></div>
-<h2>Mein Lager</h2>
-<div class="bar"><input id="ln" placeholder="ITEM_NAME" list="names" aria-label="Item"><datalist id="names"></datalist><input id="lq" type="number" placeholder="Stück" aria-label="Stück"><input id="lp" type="number" step="0.01" placeholder="Preis/Stk." aria-label="Preis pro Stück"><button id="add">Einkauf speichern</button></div>
-<div class="wrap"><table><thead><tr><th>Item</th><th>Stück</th><th>Gekauft für</th><th>Gewinn jetzt</th><th></th></tr></thead><tbody id="stock"></tbody></table></div>
+<div class="bar" id="filters"><label class="grow">Item suchen<input id="q" placeholder="z. B. sponge"></label>
+<label>Kategorie<select id="cat"><option value="">Alle</option></select></label>
+<label>Sortieren<select id="sort"><option value="score">Deal-Punkte</option><option value="total">Möglicher Gewinn</option><option value="pct">Rendite %</option><option value="tx">Meistgehandelt</option><option value="d1">Änderung 24 h</option></select></label></div>
+<div class="bar"><label>Kapital $<input id="cap" type="number" value="100000"></label><label>Steuer %<input id="tax" type="number" value="5" step="0.5"></label></div>
+<div id="view"></div>
 </main>
-<script>
-const $=id=>document.getElementById(id);
-const f=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
-const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-let items=[],stock=[];
-try{stock=JSON.parse(localStorage.getItem('lager'))||[]}catch(e){}
-const net=i=>i.sell*(1-$('tax').value/100);
-function render(){
-  plan();
-  const q=$('q').value.toUpperCase().replace(/ /g,'_'),cap=+$('cap').value||0;
-  const key=$('sort').value;
-  const all=items.map(i=>{const p=net(i)-i.buy,max=Math.floor(cap*0.2/i.buy),n=i.qty?Math.min(max,Math.floor(i.qty*0.1)):0;return {...i,p,n,total:p*n}});
-  const good=all.filter(i=>i.p>0&&i.n>0).sort((a,b)=>b.total-a.total);
-  const rows=(q?all.filter(i=>i.name.includes(q)):good.slice()).sort((a,b)=>(b[key]||0)-(a[key]||0)).slice(0,48);
-  $('s1').textContent=items.length;$('s2').textContent=good.length;$('s3').textContent=good[0]?nice(good[0].name):'–';
-  $('list').innerHTML=rows.map(i=>{const h=hue(i.name),risk=i.sell>i.buy*5;
-    return `<button class="card" data-n="${esc(i.name)}" style="--h:${h}"><span class="top"><span class="tag${risk?' risk':''}">${risk?'Riskant':i.p>0?'Lohnt sich':'Verlust'}</span>${cube(h)}</span><span class="body"><b>${esc(nice(i.name))}</b><span class="row">Einkauf<i>${f(i.buy)} $</i></span><span class="row">Verkauf<i>${f(i.sell)} $</i></span><span class="row">Gewinn/Stk.<i class="${i.p>0?'g':''}">${f(i.p)} $</i></span><span class="row">Käufe/Tag<i>${i.tx!=null?f(Math.round(i.tx)):'?'}</i></span></span></button>`}).join('')||'<p>Kein Item gefunden.</p>';
-  $('stock').innerHTML=stock.map((s,k)=>{const i=items.find(x=>x.name===s.name),p=i?(net(i)-s.price)*s.qty:null;
-    return `<tr><td>${esc(s.name)}</td><td>${f(s.qty)}</td><td>${f(s.price)}</td><td class="${p>0?'g':''}">${p==null?'?':f(Math.round(p))}</td><td><button data-del="${k}">Verkauft</button></td></tr>`}).join('');
-}
-const nice=n=>n.toLowerCase().replace(/_/g,' ');
-const hue=n=>[...n].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
-const cube=h=>`<svg class="cube" viewBox="0 0 64 70" aria-hidden="true"><path fill="hsl(${h} 55% 62%)" d="M32 2 62 18 32 34 2 18Z"/><path fill="hsl(${h} 50% 42%)" d="M2 18 32 34V68L2 52Z"/><path fill="hsl(${h} 50% 30%)" d="M62 18 32 34V68L62 52Z"/></svg>`;
-function plan(){
-  let rest=+$('cap').value||0,sum=0;const cap=rest;
-  const c=items.filter(i=>i.qty&&i.tx>=5&&i.prices&&i.prices.length).map(i=>{
-    const avg=i.prices.slice(-7).reduce((a,b)=>a+b,0)/i.prices.slice(-7).length;
-    const bid=i.buy+0.1,ask=Math.min(i.sell-0.1,avg*1.5),p=ask*(1-$('tax').value/100)-bid;
-    return {name:i.name,bid,ask,p,qty:i.qty};
-  }).filter(i=>i.p>0).sort((a,b)=>b.p/b.bid-a.p/a.bid);
-  const rows=[];
-  for(const i of c){const n=Math.floor(Math.min(rest,cap*0.2,i.qty*0.1*i.bid)/i.bid);if(n<1)continue;rest-=n*i.bid;sum+=n*i.p;
-    rows.push(`<tr><td>${esc(i.name)}</td><td>${f(i.bid)}</td><td>${f(i.ask)}</td><td>${f(n)}</td><td>${f(Math.round(n*i.bid))}</td><td class="g">${f(Math.round(n*i.p))}</td></tr>`);if(rows.length>=10)break;}
-  $('plan').innerHTML=rows.length?rows.join('')+`<tr><td colspan="5">Zusammen, falls alles verkauft wird</td><td class="g">${f(Math.round(sum))}</td></tr>`:'<tr><td colspan="6">Gerade lohnt sich nichts oder es fehlen Verlaufsdaten.</td></tr>';
-}
-function save(){try{localStorage.setItem('lager',JSON.stringify(stock))}catch(e){}render()}
-$('add').onclick=()=>{const name=$('ln').value.trim().toUpperCase(),qty=+$('lq').value,price=+$('lp').value;if(name&&qty>0&&price>0){stock.push({name,qty,price});save()}};
-$('stock').onclick=e=>{const k=e.target.dataset.del;if(k!=null){stock.splice(k,1);save()}};
-$('list').onclick=e=>{const c=e.target.closest('[data-n]'),i=c&&items.find(x=>x.name===c.dataset.n);if(!i)return;const v=i.prices||[];
-  const lo=Math.min(...v),span=Math.max(...v)-lo||1;
-  setTimeout(()=>$('detail').scrollIntoView({block:'nearest'}));$('detail').innerHTML=`<h2>${esc(i.name)}</h2>`+(v.length>1?`<p>Tagesschnitt: ${f(lo)} bis ${f(lo+span)} $</p><svg class="chart" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" points="${v.map((y,x)=>x/(v.length-1)*100+','+(38-(y-lo)/span*36)).join(' ')}"/></svg>`:'<p>Kein Verlauf vorhanden.</p>');};
-['cap','tax','q','sort'].forEach(id=>$(id).oninput=render);
-fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{items=d.items;$('stand').textContent='Stand: '+new Date(d.time*1000).toLocaleString('de-DE');$('names').innerHTML=items.map(i=>`<option value="${esc(i.name)}">`).join('');render()}).catch(()=>$('stand').textContent='data.json fehlt. Starte zuerst den Workflow auf GitHub.');
-</script></body></html>
+<dialog id="dlg"></dialog>
+<script src="app.js"></script></body></html>
